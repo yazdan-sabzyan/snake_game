@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>بازی مار | Dark Snake Game</title>
+  <style>
+    :root {
+      --bg-page: #121316;
+      --bg-app: #1e2024;
+      --bg-panel: #141518;
+      --bg-tile: #262930;
+      --bg-tile-hover: #323640;
+      --accent: #9ba4f5;
+      --accent-soft: rgba(155, 164, 245, 0.16);
+      --snake-head: #4ade80;
+      --snake-body: #22c55e;
+      --food: #fb7185;
+      --bonus: #facc15;
+      --text-main: #f1f3f7;
+      --text-muted: #9aa0ad;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1f222b 0%, var(--bg-page) 65%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 14px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 410px;
+      background: var(--bg-app);
+      border-radius: 26px;
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* هدر و امتیازها */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .brand span {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .scores {
+      display: flex;
+      gap: 8px;
+    }
+
+    .score-box {
+      background: var(--bg-tile);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px 12px;
+      text-align: center;
+      min-width: 72px;
+    }
+
+    .score-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .score-value {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .score-box.best .score-value {
+      color: var(--bonus);
+    }
+
+    /* نوار تنظیمات سریع */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .speed-group {
+      display: flex;
+      background: var(--bg-panel);
+      padding: 4px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+
+    .speed-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .speed-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .toggle-btn {
+      background: var(--bg-tile);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .toggle-btn.active {
+      border-color: rgba(74, 222, 128, 0.5);
+      color: var(--snake-head);
+    }
+
+    /* صفحه بازی */
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--bg-panel);
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* لایه شروع / پایان / توقف */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 19, 22, 0.82);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.2s;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .overlay-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .primary-btn {
+      margin-top: 6px;
+      background: var(--snake-head);
+      color: #0e1712;
+      border: none;
+      padding: 10px 26px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s, filter 0.2s;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* دکمه‌های کنترلی لمسی (مناسب موبایل) */
+    .controls-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 2px;
+    }
+
+    .dpad {
+      direction: ltr;
+      display: grid;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 6px;
+      margin: 0 auto;
+    }
+
+    .dir-btn {
+      background: var(--bg-tile);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 14px;
+      font-size: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .dir-btn:active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      transform: scale(0.92);
+    }
+
+    .dir-up    { grid-column: 2; grid-row: 1; }
+    .dir-left  { grid-column: 1; grid-row: 2; }
+    .dir-pause { grid-column: 2; grid-row: 2; font-size: 14px; color: var(--accent); }
+    .dir-right { grid-column: 3; grid-row: 2; }
+    .dir-down  { grid-column: 2; grid-row: 3; }
+
+    .hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <main class="app-shell">
+    <!-- هدر -->
+    <header class="header">
+      <div class="brand">
+        <h1>بازی مار</h1>
+        <span>توپ بخور و بزرگ‌تر شو</span>
+      </div>
+      <div class="scores">
+        <div class="score-box">
+          <span class="score-label">امتیاز</span>
+          <span class="score-value" id="scoreEl">۰</span>
+        </div>
+        <div class="score-box best">
+          <span class="score-label">رکورد</span>
+          <span class="score-value" id="bestEl">۰</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- تنظیمات سرعت و دیوار -->
+    <div class="toolbar">
+      <div class="speed-group" id="speedGroup">
+        <button class="speed-btn" data-speed="155">آرام</button>
+        <button class="speed-btn active" data-speed="115">معمولی</button>
+        <button class="speed-btn" data-speed="78">سریع</button>
+      </div>
+      <button class="toggle-btn active" id="wallBtn" title="تغییر حالت دیوار">دیوار: عبور آزاد</button>
+    </div>
+
+    <!-- صفحه بازی -->
+    <section class="board-wrap" id="boardWrap">
+      <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+      <div class="overlay" id="overlay">
+        <div class="overlay-title" id="overlayTitle">آماده شروع هستی؟</div>
+        <div class="overlay-sub" id="overlaySub">با کلیدهای جهت‌نما یا کشیدن انگشت روی صفحه مار را هدایت کن و توپ‌ها را بخور.</div>
+        <button class="primary-btn" id="startBtn">شروع بازی</button>
+      </div>
+    </section>
+
+    <!-- دکمه‌های جهت‌دار برای گوشی -->
+    <section class="controls-section">
+      <div class="dpad">
+        <button class="dir-btn dir-up" data-dir="up" aria-label="بالا">▲</button>
+        <button class="dir-btn dir-left" data-dir="left" aria-label="چپ">◀</button>
+        <button class="dir-btn dir-pause" id="pauseBtn" aria-label="توقف">⏸</button>
+        <button class="dir-btn dir-right" data-dir="right" aria-label="راست">▶</button>
+        <button class="dir-btn dir-down" data-dir="down" aria-label="پایین">▼</button>
+      </div>
+    </section>
+
+    <div class="hint">کیبورد: کلیدهای جهت‌نما یا WASD | کلید Space برای توقف</div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("scoreEl");
+    const bestEl = document.getElementById("bestEl");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlaySub = document.getElementById("overlaySub");
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const wallBtn = document.getElementById("wallBtn");
+
+    const GRID = 20;
+    const CELL = canvas.width / GRID;
+
+    let snake = [];
+    let dir = { x: 1, y: 0 };
+    let inputQueue = [];
+    let food = { x: 10, y: 10, bonus: false };
+    let foodsEaten = 0;
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem("dark_snake_best") || "0", 10);
+    let speedMs = 115;
+    let wrapWalls = true;
+    let state = "idle"; // idle | running | paused | gameover
+    let lastStep = 0;
+    let pulse = 0;
+
+    function toFa(num) {
+      return String(num).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
+    }
+
+    bestEl.textContent = toFa(bestScore);
+
+    function resetGame() {
+      snake = [
+        { x: 10, y: 10 },
+        { x: 9, y: 10 },
+        { x: 8, y: 10 }
+      ];
+      dir = { x: 1, y: 0 };
+      inputQueue = [];
+      score = 0;
+      foodsEaten = 0;
+      scoreEl.textContent = toFa(score);
+      spawnFood();
+    }
+
+    function spawnFood() {
+      const freeCells = [];
+      for (let x = 0; x < GRID; x++) {
+        for (let y = 0; y < GRID; y++) {
+          if (!snake.some(seg => seg.x === x && seg.y === y)) {
+            freeCells.push({ x, y });
+          }
+        }
+      }
+      if (freeCells.length === 0) {
+        endGame(true);
+        return;
+      }
+      const pick = freeCells[Math.floor(Math.random() * freeCells.length)];
+      // هر پنجمین توپ یک توپ طلایی ویژه با امتیاز بیشتر است
+      const isBonus = foodsEaten > 0 && (foodsEaten + 1) % 5 === 0;
+      food = { x: pick.x, y: pick.y, bonus: isBonus };
+    }
+
+    function queueDirection(nx, ny) {
+      if (state === "idle") {
+        startGame();
+      }
+      if (state !== "running") return;
+
+      const lastDir = inputQueue.length > 0 ? inputQueue[inputQueue.length - 1] : dir;
+      // جلوگیری از برگشت ناگهانی به سمت بدن خود مار
+      if (lastDir.x + nx === 0 && lastDir.y + ny === 0) return;
+      if (lastDir.x === nx && lastDir.y === ny) return;
+      if (inputQueue.length < 2) {
+        inputQueue.push({ x: nx, y: ny });
+      }
+    }
+
+    function startGame() {
+      if (state === "idle" || state === "gameover") {
+        resetGame();
+      }
+      state = "running";
+      pauseBtn.textContent = "⏸";
+      overlay.classList.add("hidden");
+      lastStep = performance.now();
+    }
+
+    function togglePause() {
+      if (state === "running") {
+        state = "paused";
+        pauseBtn.textContent = "▶";
+        overlayTitle.textContent = "بازی متوقف شد";
+        overlaySub.textContent = "هر وقت آماده بودی ادامه بده.";
+        startBtn.textContent = "ادامه بازی";
+        overlay.classList.remove("hidden");
+      } else if (state === "paused") {
+        startGame();
+      }
+    }
+
+    function endGame(won = false) {
+      state = "gameover";
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("dark_snake_best", String(bestScore));
+        bestEl.textContent = toFa(bestScore);
+      }
+      overlayTitle.textContent = won ? "برنده شدی! 🏆" : "بازی تمام شد";
+      overlaySub.textContent = `امتیاز این دور: ${toFa(score)} | طول مار: ${toFa(snake.length)}`;
+      startBtn.textContent = "شروع دوباره";
+      overlay.classList.remove("hidden");
+    }
+
+    function step() {
+      if (inputQueue.length > 0) {
+        dir = inputQueue.shift();
+      }
+
+      let nextX = snake[0].x + dir.x;
+      let nextY = snake[0].y + dir.y;
+
+      if (wrapWalls) {
+        nextX = (nextX + GRID) % GRID;
+        nextY = (nextY + GRID) % GRID;
+      } else {
+        if (nextX < 0 || nextX >= GRID || nextY < 0 || nextY >= GRID) {
+          endGame(false);
+          return;
+        }
+      }
+
+      const willEat = nextX === food.x && nextY === food.y;
+      // اگر توپ نمی‌خورد، دم حرکت می‌کند پس برخورد با دم مجاز است
+      const bodyToCheck = willEat ? snake : snake.slice(0, -1);
+      if (bodyToCheck.some(seg => seg.x === nextX && seg.y === nextY)) {
+        endGame(false);
+        return;
+      }
+
+      snake.unshift({ x: nextX, y: nextY });
+
+      if (willEat) {
+        foodsEaten++;
+        score += food.bonus ? 30 : 10;
+        scoreEl.textContent = toFa(score);
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem("dark_snake_best", String(bestScore));
+          bestEl.textContent = toFa(bestScore);
+        }
+        spawnFood();
+      } else {
+        snake.pop();
+      }
+    }
+
+    function drawRoundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function render(now) {
+      pulse = Math.sin(now / 180) * 1.4;
+
+      // پس‌زمینه و خطوط شبکه خیلی ملایم
+      ctx.fillStyle = "#141518";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < GRID; i++) {
+        const p = i * CELL;
+        ctx.beginPath();
+        ctx.moveTo(p, 0); ctx.lineTo(p, canvas.height);
+        ctx.moveTo(0, p); ctx.lineTo(canvas.width, p);
+        ctx.stroke();
+      }
+
+      // رسم توپ (غذا) با درخشش نرم
+      const fx = food.x * CELL + CELL / 2;
+      const fy = food.y * CELL + CELL / 2;
+      const baseRadius = food.bonus ? CELL * 0.42 : CELL * 0.35;
+      const foodColor = food.bonus ? "#facc15" : "#fb7185";
+
+      ctx.save();
+      ctx.shadowColor = foodColor;
+      ctx.shadowBlur = food.bonus ? 14 : 10;
+      ctx.fillStyle = foodColor;
+      ctx.beginPath();
+      ctx.arc(fx, fy, baseRadius + pulse * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // نقطه براق کوچک روی توپ
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.beginPath();
+      ctx.arc(fx - 2.5, fy - 2.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // رسم بدن مار (از دم به سر)
+      for (let i = snake.length - 1; i >= 0; i--) {
+        const seg = snake[i];
+        const isHead = i === 0;
+        const pad = isHead ? 1.5 : 2.5;
+        const size = CELL - pad * 2;
+        const ratio = 1 - (i / Math.max(snake.length, 1)) * 0.45;
+
+        ctx.fillStyle = isHead
+          ? "#4ade80"
+          : `rgba(34, 197, 94, ${ratio.toFixed(2)})`;
+
+        drawRoundedRect(
+          seg.x * CELL + pad,
+          seg.y * CELL + pad,
+          size,
+          size,
+          isHead ? 7 : 6
+        );
+
+        // چشم‌های مار روی سر
+        if (isHead) {
+          ctx.fillStyle = "#0e1712";
+          const cx = seg.x * CELL + CELL / 2;
+          const cy = seg.y * CELL + CELL / 2;
+          const offsetForward = 4;
+          const offsetSide = 3.8;
+          let e1x, e1y, e2x, e2y;
+
+          if (dir.x !== 0) {
+            e1x = cx + dir.x * offsetForward;
+            e2x = cx + dir.x * offsetForward;
+            e1y = cy - offsetSide;
+            e2y = cy + offsetSide;
+          } else {
+            e1y = cy + dir.y * offsetForward;
+            e2y = cy + dir.y * offsetForward;
+            e1x = cx - offsetSide;
+            e2x = cx + offsetSide;
+          }
+
+          ctx.beginPath();
+          ctx.arc(e1x, e1y, 2, 0, Math.PI * 2);
+          ctx.arc(e2x, e2y, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function loop(now) {
+      if (state === "running" && now - lastStep >= speedMs) {
+        step();
+        lastStep = now;
+      }
+      render(now);
+      requestAnimationFrame(loop);
+    }
+
+    // --- کنترل کیبورد ---
+    window.addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+        e.preventDefault();
+      }
+      if (k === "arrowup" || k === "w") queueDirection(0, -1);
+      else if (k === "arrowdown" || k === "s") queueDirection(0, 1);
+      else if (k === "arrowleft" || k === "a") queueDirection(-1, 0);
+      else if (k === "arrowright" || k === "d") queueDirection(1, 0);
+      else if (k === " ") {
+        if (state === "running" || state === "paused") togglePause();
+        else startGame();
+      }
+    });
+
+    // --- کنترل دکمه‌های لمسی ---
+    document.querySelectorAll(".dir-btn[data-dir]").forEach(btn => {
+      const map = {
+        up: [0, -1],
+        down: [0, 1],
+        left: [-1, 0],
+        right: [1, 0]
+      };
+      const trigger = e => {
+        e.preventDefault();
+        const [dx, dy] = map[btn.dataset.dir];
+        queueDirection(dx, dy);
+      };
+      btn.addEventListener("pointerdown", trigger);
+    });
+
+    // --- کنترل کشیدن انگشت (Swipe) روی صفحه بازی ---
+    let touchStartX = 0;
+    let touchStartY = 0;
+    const boardWrap = document.getElementById("boardWrap");
+
+    boardWrap.addEventListener("touchstart", e => {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    boardWrap.addEventListener("touchend", e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        queueDirection(dx > 0 ? 1 : -1, 0);
+      } else {
+        queueDirection(0, dy > 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    // --- دکمه‌های رابط کاربری ---
+    startBtn.addEventListener("click", startGame);
+    pauseBtn.addEventListener("click", togglePause);
+
+    document.querySelectorAll(".speed-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".speed-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        speedMs = parseInt(btn.dataset.speed, 10);
+      });
+    });
+
+    wallBtn.addEventListener("click", () => {
+      wrapWalls = !wrapWalls;
+      wallBtn.classList.toggle("active", wrapWalls);
+      wallBtn.textContent = wrapWalls ? "دیوار: عبور آزاد" : "دیوار: بسته";
+    });
+
+    // راه‌اندازی اولیه
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
